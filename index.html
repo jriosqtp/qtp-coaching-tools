@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Desarrollo Personal</title>
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --secondary: #EC4899;
+            --bg: #F3F4F6;
+            --card: #FFFFFF;
+            --text: #1F2937;
+            --border: #E5E7EB;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            overflow: hidden;
+            min-height: 90vh;
+            position: relative;
+        }
+
+        /* --- HEADER & CONTROLES DATOS --- */
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-small {
+            padding: 8px 15px;
+            font-size: 0.85rem;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: white;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn-small:hover { background: #f9fafb; border-color: #9ca3af; }
+        .btn-primary { background: var(--primary); color: white; border: none; }
+        .btn-primary:hover { background: #4338ca; }
+
+        /* --- TABS NAVEGACIÓN --- */
+        .tabs {
+            display: flex;
+            background: #1e1b4b; /* Azul oscuro */
+            padding: 0;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 20px;
+            background: transparent;
+            color: #9ca3af;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-bottom: 4px solid transparent;
+        }
+
+        .tab-btn:hover {
+            background: rgba(255,255,255,0.05);
+            color: white;
+        }
+
+        .tab-btn.active {
+            color: white;
+            border-bottom-color: var(--secondary);
+            background: rgba(255,255,255,0.1);
+        }
+
+        /* --- CONTENIDO --- */
+        .tab-content {
+            display: none;
+            padding: 30px;
+            animation: fadeIn 0.5s;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 { color: var(--primary); margin-top: 0; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
+        p.desc { color: #666; margin-bottom: 30px; }
+
+        /* --- ESTILOS RUEDA (TAB 1) --- */
+        .grid-wheel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+        }
+        .card-wheel {
+            background: #f9fafb;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .card-wheel h4 { margin: 0 0 15px 0; color: var(--primary); border-bottom: 1px solid #e5e5e5; padding-bottom: 5px; }
+        
+        .q-row { 
+            display: flex; 
+            flex-direction: column;
+            margin-bottom: 12px; 
+            font-size: 0.9em; 
+        }
+        .q-label { margin-bottom: 5px; color: #4b5563; }
+        .q-input-wrapper { display: flex; align-items: center; gap: 10px; }
+        .q-input-wrapper input { flex-grow: 1; accent-color: var(--primary); cursor: pointer; }
+        .q-val { font-weight: bold; color: var(--primary); width: 15px; text-align: center; }
+
+        /* --- ESTILOS LÍNEA VIDA (TAB 2) --- */
+        .timeline-controls {
+            display: flex;
+            gap: 10px;
+            background: #f0fdf4;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+        .input-group { display: flex; flex-direction: column; }
+        .input-group label { font-size: 0.8rem; margin-bottom: 5px; font-weight: bold; }
+        .input-group input { padding: 8px; border: 1px solid #ccc; border-radius: 5px; }
+        
+        button.action-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button.action-btn:hover { background: #4338ca; }
+        button.delete-btn { background: #ef4444; padding: 5px 10px; font-size: 0.8rem; margin-left: 10px; color: white; border: none; border-radius: 4px; cursor: pointer; }
+
+        #eventList {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        .event-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            align-items: center;
+        }
+        .event-item:nth-child(even) { background: #f9fafb; }
+
+        /* --- ESTILOS YO FUTURO (TAB 3) --- */
+        .future-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        @media(max-width: 768px) { .future-grid { grid-template-columns: 1fr; } }
+
+        .future-col {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .future-col.present { border-top: 5px solid #64748b; }
+        .future-col.future { border-top: 5px solid var(--secondary); }
+
+        .comparison-row { margin-bottom: 20px; }
+        .comparison-row label { display: block; font-weight: bold; margin-bottom: 5px; color: #333; }
+        textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        /* CHART CONTAINERS */
+        .chart-container {
+            position: relative;
+            height: 500px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- HEADER CON CONTROLES DE DATOS -->
+    <div class="app-header">
+        <h3 style="margin:0; color:var(--text);">Mi Suite de Coaching</h3>
+        <div class="data-controls">
+            <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(this)">
+            <button class="btn-small" onclick="document.getElementById('importFile').click()">📂 Importar</button>
+            <button class="btn-small btn-primary" onclick="exportData()">💾 Exportar</button>
+        </div>
+    </div>
+
+    <!-- NAVEGACIÓN -->
+    <nav class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'tab-wheel')">1. Rueda de la Vida</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-line')">2. Línea de la Vida</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-future')">3. Yo Actual vs. Futuro</button>
+    </nav>
+
+    <!-- TAB 1: RUEDA DE LA VIDA -->
+    <div id="tab-wheel" class="tab-content active">
+        <h2>Rueda de la Vida (Diagnóstico)</h2>
+        <p class="desc">Evalúa del 1 al 5 tu satisfacción. El gráfico se actualiza al pulsar el botón.</p>
+        
+        <div id="wheelQuestions" class="grid-wheel"></div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+            <button class="action-btn" onclick="generateWheel()">Actualizar Gráfico</button>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="wheelChart"></canvas>
+        </div>
+    </div>
+
+    <!-- TAB 2: LÍNEA DE LA VIDA -->
+    <div id="tab-line" class="tab-content">
+        <h2>Línea de la Vida (Historia)</h2>
+        <p class="desc">Mapea los hitos que te han marcado. Puntúa de -10 (Peor momento) a +10 (Mejor momento).</p>
+
+        <div class="timeline-controls">
+            <div class="input-group">
+                <label>Edad (Años)</label>
+                <input type="number" id="tlAge" placeholder="Ej: 15" style="width: 80px;">
+            </div>
+            <div class="input-group" style="flex-grow: 1;">
+                <label>Evento significativo</label>
+                <input type="text" id="tlEvent" placeholder="Ej: Graduación, Mudanza...">
+            </div>
+            <div class="input-group">
+                <label>Impacto Emocional (-10 a 10)</label>
+                <input type="number" id="tlScore" min="-10" max="10" value="0" style="width: 80px;">
+            </div>
+            <button class="action-btn" onclick="addTimelineEvent()">+ Agregar</button>
+        </div>
+
+        <div id="eventList"></div>
+
+        <div class="chart-container">
+            <canvas id="lineChart"></canvas>
+        </div>
+    </div>
+
+    <!-- TAB 3: YO ACTUAL VS FUTURO -->
+    <div id="tab-future" class="tab-content">
+        <h2>Diseño de Identidad</h2>
+        <p class="desc">Define la brecha entre quién eres hoy y quién quieres ser mañana.</p>
+
+        <div class="future-grid">
+            <!-- COLUMNA PRESENTE -->
+            <div class="future-col present">
+                <h3 style="text-align: center; color: #64748b;">YO ACTUAL (Realidad)</h3>
+                
+                <div class="comparison-row">
+                    <label>¿Quién soy? (Identidad/Creencias)</label>
+                    <textarea id="txt_actual_who" placeholder="Ej: Soy una persona trabajadora pero desorganizada..."></textarea>
+                </div>
+                <div class="comparison-row">
+                    <label>¿Qué hago? (Hábitos/Rutina)</label>
+                    <textarea id="txt_actual_do" placeholder="Ej: Trabajo mucho, duermo poco, procrastino decisiones..."></textarea>
+                </div>
+                <div class="comparison-row">
+                    <label>¿Qué tengo? (Resultados)</label>
+                    <textarea id="txt_actual_have" placeholder="Ej: Estrés, deudas controladas pero sin ahorros..."></textarea>
+                </div>
+            </div>
+
+            <!-- COLUMNA FUTURO -->
+            <div class="future-col future">
+                <h3 style="text-align: center; color: var(--secondary);">YO FUTURO (Visión)</h3>
+                
+                <div class="comparison-row">
+                    <label>¿Quién seré? (Identidad Nueva)</label>
+                    <textarea id="txt_future_who" placeholder="Ej: Soy un líder enfocado y en paz mental..."></textarea>
+                </div>
+                <div class="comparison-row">
+                    <label>¿Qué haré? (Nuevos Hábitos)</label>
+                    <textarea id="txt_future_do" placeholder="Ej: Priorizo mi salud, leo a diario, delego tareas..."></textarea>
+                </div>
+                <div class="comparison-row">
+                    <label>¿Qué tendré? (Nuevos Resultados)</label>
+                    <textarea id="txt_future_have" placeholder="Ej: Libertad financiera, energía vital, relaciones sanas..."></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- GESTIÓN DE TABS ---
+    function openTab(evt, tabName) {
+        var i, tabcontent, tablinks;
+        tabcontent = document.getElementsByClassName("tab-content");
+        for (i = 0; i < tabcontent.length; i++) {
+            tabcontent[i].style.display = "none";
+            tabcontent[i].classList.remove("active");
+        }
+        tablinks = document.getElementsByClassName("tab-btn");
+        for (i = 0; i < tablinks.length; i++) {
+            tablinks[i].className = tablinks[i].className.replace(" active", "");
+        }
+        document.getElementById(tabName).style.display = "block";
+        
+        if(tabName === 'tab-wheel' && myRadarChart) myRadarChart.resize();
+        if(tabName === 'tab-line' && myLineChart) myLineChart.resize();
+
+        if (evt) evt.currentTarget.className += " active";
+        else {
+            // Fallback para activacion manual
+            const btn = document.querySelector(`.tab-btn[onclick*="${tabName}"]`);
+            if(btn) btn.classList.add('active');
+        }
+        
+        setTimeout(() => document.getElementById(tabName).classList.add("active"), 10);
+    }
+
+    // ==========================================
+    // LOGICA TAB 1: RUEDA DE LA VIDA (CATEGORÍAS COMPLETAS)
+    // ==========================================
+    const categories = [
+        {
+            title: "Salud Física",
+            questions: [
+                "¿Tienes un nivel de energía constante durante el día?",
+                "¿Haces ejercicio al menos 3 veces por semana?",
+                "¿Duermes entre 7 y 8 horas con buena calidad?",
+                "¿Tu alimentación es nutritiva y consciente?",
+                "¿Te sientes a gusto con tu estado físico general?"
+            ]
+        },
+        {
+            title: "Finanzas",
+            questions: [
+                "¿Vives con tranquilidad respecto al dinero?",
+                "¿Tienes un fondo de emergencia activo?",
+                "¿Conoces y controlas tus gastos mensuales?",
+                "¿Tienes diversificadas tus fuentes de ingreso?",
+                "¿Estás libre de 'deudas malas' (consumo)?"
+            ]
+        },
+        {
+            title: "Profesión / Carrera",
+            questions: [
+                "¿Te apasiona lo que haces actualmente?",
+                "¿Sientes que tu talento es aprovechado?",
+                "¿Ves oportunidades claras de crecimiento?",
+                "¿Te sientes reconocido por tus logros?",
+                "¿El ambiente laboral es saludable para ti?"
+            ]
+        },
+        {
+            title: "Desarrollo Personal",
+            questions: [
+                "¿Dedicas tiempo a aprender habilidades nuevas?",
+                "¿Lees o consumes contenido educativo frecuentemente?",
+                "¿Trabajas conscientemente en tus debilidades?",
+                "¿Tienes metas personales claras por escrito?",
+                "¿Sientes que eres mejor versión que hace un año?"
+            ]
+        },
+        {
+            title: "Familia",
+            questions: [
+                "¿La relación con tus padres/hermanos es sana?",
+                "¿Dedicas tiempo de calidad sin pantallas a ellos?",
+                "¿Sientes su apoyo en tus decisiones?",
+                "¿Existe confianza y comunicación abierta?",
+                "¿Resuelves los conflictos familiares rápidamente?"
+            ]
+        },
+        {
+            title: "Vida Social / Amigos",
+            questions: [
+                "¿Tienes amigos a los que podrías llamar a las 3 AM?",
+                "¿Te diviertes y relajas con tus amistades?",
+                "¿Te rodeas de personas que te suman, no que restan?",
+                "¿Tomas la iniciativa para ver a tus amigos?",
+                "¿Te sientes parte de una comunidad o grupo?"
+            ]
+        },
+        {
+            title: "Amor / Pareja",
+            questions: [
+                "¿Te sientes amado(a) y valorado(a)?",
+                "¿Hay admiración mutua en la relación (o contigo mismo)?",
+                "¿La comunicación es fluida y honesta?",
+                "¿Comparten valores y proyectos de vida?",
+                "¿La intimidad y conexión emocional son satisfactorias?"
+            ]
+        },
+        {
+            title: "Ocio y Diversión",
+            questions: [
+                "¿Tienes hobbies que practicas regularmente?",
+                "¿Te permites descansar sin sentir culpa?",
+                "¿Te ríes a carcajadas frecuentemente?",
+                "¿Desconectas del trabajo totalmente en tus libres?",
+                "¿Haces cosas nuevas o espontáneas?"
+            ]
+        },
+        {
+            title: "Entorno Físico",
+            questions: [
+                "¿Tu hogar te transmite paz y orden?",
+                "¿Te sientes seguro en tu barrio/ciudad?",
+                "¿Tu espacio de trabajo es cómodo e inspirador?",
+                "¿Vives donde realmente quieres vivir?",
+                "¿Cuidas y mantienes tus espacios físicos?"
+            ]
+        },
+        {
+            title: "Espiritualidad / Propósito",
+            questions: [
+                "¿Sientes que tu vida tiene un sentido o propósito?",
+                "¿Vives en congruencia con tus valores morales?",
+                "¿Practicas la gratitud diariamente?",
+                "¿Tienes momentos de silencio, meditación u oración?",
+                "¿Sientes paz interior independientemente de lo externo?"
+            ]
+        }
+    ];
+
+    let myRadarChart;
+
+    function initWheel() {
+        const container = document.getElementById('wheelQuestions');
+        container.innerHTML = ''; // Limpiar
+        categories.forEach((cat, idx) => {
+            const div = document.createElement('div');
+            div.className = 'card-wheel';
+            
+            // Generar HTML de las preguntas
+            const questionsHtml = cat.questions.map((q, qIdx) => `
+                <div class="q-row">
+                    <span class="q-label">${q}</span>
+                    <div class="q-input-wrapper">
+                        <input type="range" min="1" max="5" value="3" 
+                               data-cat="${idx}" data-q="${qIdx}" 
+                               class="wheel-input" 
+                               oninput="this.parentElement.querySelector('.q-val').textContent = this.value">
+                        <span class="q-val">3</span>
+                    </div>
+                </div>
+            `).join('');
+
+            div.innerHTML = `<h4>${cat.title}</h4>${questionsHtml}`;
+            container.appendChild(div);
+        });
+        
+        setTimeout(generateWheel, 500);
+    }
+
+    function generateWheel() {
+        // Calcular promedios basados en las 5 preguntas
+        const data = categories.map((_, idx) => {
+            const inputs = document.querySelectorAll(`input[data-cat="${idx}"]`);
+            let sum = 0;
+            inputs.forEach(inp => sum += parseInt(inp.value));
+            return (sum / 5).toFixed(1);
+        });
+
+        const labels = categories.map(c => c.title);
+
+        const ctx = document.getElementById('wheelChart').getContext('2d');
+        if (myRadarChart) myRadarChart.destroy();
+
+        myRadarChart = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Nivel de Satisfacción',
+                    data: data,
+                    backgroundColor: 'rgba(79, 70, 229, 0.2)',
+                    borderColor: '#4F46E5',
+                    pointBackgroundColor: '#4F46E5',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                scales: { r: { suggestedMin: 0, suggestedMax: 5 } },
+                maintainAspectRatio: false
+            }
+        });
+    }
+
+    // ==========================================
+    // LOGICA TAB 2: LÍNEA DE LA VIDA
+    // ==========================================
+    let lifeEvents = [
+        { age: 0, event: "Nacimiento", score: 0 } 
+    ];
+    let myLineChart;
+
+    function addTimelineEvent() {
+        const age = parseInt(document.getElementById('tlAge').value);
+        const text = document.getElementById('tlEvent').value;
+        const score = parseInt(document.getElementById('tlScore').value);
+
+        if (isNaN(age) || !text) return alert("Por favor ingresa edad y evento");
+
+        lifeEvents.push({ age, event: text, score });
+        lifeEvents.sort((a, b) => a.age - b.age);
+        
+        document.getElementById('tlAge').value = '';
+        document.getElementById('tlEvent').value = '';
+        document.getElementById('tlScore').value = 0;
+
+        renderEventList();
+        renderLineChart();
+    }
+
+    function deleteEvent(index) {
+        lifeEvents.splice(index, 1);
+        renderEventList();
+        renderLineChart();
+    }
+
+    function renderEventList() {
+        const list = document.getElementById('eventList');
+        list.innerHTML = lifeEvents.map((e, i) => `
+            <div class="event-item">
+                <span style="font-weight:bold; color:var(--primary); width: 50px;">${e.age} años</span>
+                <span style="flex-grow:1; margin: 0 10px;">${e.event}</span>
+                <span style="font-weight:bold; color:${e.score >= 0 ? 'green' : 'red'}">${e.score}</span>
+                <button class="delete-btn" onclick="deleteEvent(${i})">X</button>
+            </div>
+        `).join('');
+    }
+
+    function renderLineChart() {
+        const ctx = document.getElementById('lineChart').getContext('2d');
+        if (myLineChart) myLineChart.destroy();
+
+        myLineChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: lifeEvents.map(e => `${e.age} Años`),
+                datasets: [{
+                    label: 'Nivel de Felicidad / Impacto',
+                    data: lifeEvents.map(e => e.score),
+                    borderColor: '#EC4899',
+                    backgroundColor: 'rgba(236, 72, 153, 0.1)',
+                    tension: 0.3, 
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: -10, max: 10 }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            afterLabel: function(context) {
+                                return "Evento: " + lifeEvents[context.dataIndex].event;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // ==========================================
+    // LOGICA EXPORTAR / IMPORTAR DATOS
+    // ==========================================
+    
+    function exportData() {
+        // 1. Recolectar datos de la Rueda
+        const wheelData = [];
+        document.querySelectorAll('.wheel-input').forEach(input => {
+            wheelData.push({
+                cat: input.dataset.cat,
+                q: input.dataset.q,
+                val: input.value
+            });
+        });
+
+        // 2. Recolectar datos del Futuro
+        const futureData = {
+            actual_who: document.getElementById('txt_actual_who').value,
+            actual_do: document.getElementById('txt_actual_do').value,
+            actual_have: document.getElementById('txt_actual_have').value,
+            future_who: document.getElementById('txt_future_who').value,
+            future_do: document.getElementById('txt_future_do').value,
+            future_have: document.getElementById('txt_future_have').value
+        };
+
+        // 3. Crear Objeto Completo
+        const fullData = {
+            wheel: wheelData,
+            timeline: lifeEvents,
+            future: futureData,
+            date: new Date().toISOString()
+        };
+
+        // 4. Descargar
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(fullData));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", "coaching_data.json");
+        document.body.appendChild(downloadAnchorNode);
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+    }
+
+    function importData(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                
+                // 1. Restaurar Rueda
+                if (data.wheel) {
+                    data.wheel.forEach(item => {
+                        const el = document.querySelector(`.wheel-input[data-cat="${item.cat}"][data-q="${item.q}"]`);
+                        if (el) {
+                            el.value = item.val;
+                            // Actualizar el numerito visual
+                            el.parentElement.querySelector('.q-val').textContent = item.val;
+                        }
+                    });
+                    generateWheel();
+                }
+
+                // 2. Restaurar Linea de Vida
+                if (data.timeline) {
+                    lifeEvents = data.timeline;
+                    renderEventList();
+                    renderLineChart();
+                }
+
+                // 3. Restaurar Futuro
+                if (data.future) {
+                    document.getElementById('txt_actual_who').value = data.future.actual_who || '';
+                    document.getElementById('txt_actual_do').value = data.future.actual_do || '';
+                    document.getElementById('txt_actual_have').value = data.future.actual_have || '';
+                    document.getElementById('txt_future_who').value = data.future.future_who || '';
+                    document.getElementById('txt_future_do').value = data.future.future_do || '';
+                    document.getElementById('txt_future_have').value = data.future.future_have || '';
+                }
+
+                alert("Datos importados correctamente");
+
+            } catch (err) {
+                alert("Error al leer el archivo JSON. Asegúrate de que es el formato correcto.");
+                console.error(err);
+            }
+        };
+        reader.readAsText(file);
+        // Reset input para permitir recargar el mismo archivo si es necesario
+        input.value = ''; 
+    }
+
+    // --- INICIALIZACIÓN ---
+    window.onload = function() {
+        initWheel();
+        renderEventList();
+        renderLineChart();
+    };
+
+</script>
+
+</body>
+</html>
